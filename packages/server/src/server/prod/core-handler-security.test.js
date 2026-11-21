@@ -282,6 +282,33 @@ describe("Security Headers", () => {
         });
     });
 
+    describe("Error Page Routes", () => {
+        const createErrorPageOnlyConfig = () =>
+            createMockConfig({
+                getRoutes: () => [
+                    { path: "about", filename: "about/index.html", jsx: "src/pages/about/index.jsx", assets: { css: [], js: [] } },
+                    { filename: "404.html", jsx: "src/pages/404/index.jsx", assets: { css: [], js: [] }, isErrorPage: true },
+                ],
+                modules: {
+                    "src/pages/about/index.jsx": {
+                        default: async () => "<html><head><title>About</title></head><body><h1>About</h1></body></html>",
+                    },
+                    "src/pages/404/index.jsx": {
+                        default: async () => "<html><head><title>404</title></head><body>Custom 404 Content</body></html>",
+                    },
+                },
+            });
+
+        it("should not serve the 404 page as the root route when no root index exists", async () => {
+            const handler = createProdHandler(createErrorPageOnlyConfig());
+            const response = await getResponse(handler, createRequest("/"));
+            const body = await response.text();
+
+            assert.equal(response.status, 404, "Root must return the framework 404 response");
+            assert.ok(!body.includes("Custom 404 Content"), "404 page module must not render as a normal route");
+        });
+    });
+
     describe("Security Headers with Existing Cache-Control", () => {
         // Data-driven tests for Cache-Control preservation
         for (const { status, path, cacheControl, setupFn, context } of [

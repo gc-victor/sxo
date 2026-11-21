@@ -173,7 +173,8 @@ export function buildPatternRegex(rawPattern) {
  * Supports multi-parameter dynamic routes (e.g., `/blog/[category]/[post]`).
  *
  * @param {string} url - Incoming request URL or pathname (may include query/hash)
- * @param {Array<{path?: string, filename: string, jsx: string}>} files - Route manifest entries
+ * @param {Array<{path?: string, filename: string, jsx: string, isErrorPage?: boolean}>} files - Route manifest
+ *   entries (error pages are skipped and never matched)
  * @param {{validateSlug?: boolean}} [options]
  * @returns {{route: object, params: Record<string,string>} | {invalid: true} | null}
  */
@@ -220,6 +221,7 @@ export function routeMatch(url, files, options = {}) {
     if (clean === null) return null;
 
     for (const route of files) {
+        if (route.isErrorPage) continue;
         const result = matchRoute(clean, route, validateSlug);
         if (result) return result;
     }

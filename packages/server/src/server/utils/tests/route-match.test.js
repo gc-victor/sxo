@@ -64,6 +64,27 @@ test("routeMatch normalizes full URL and strips query/hash", () => {
     deepStrictEqual(res2, { route: filesFixture[0], params: Object.create(null) });
 });
 
+test("routeMatch never matches error pages, even as root", () => {
+    const errorFiles = [
+        { filename: "404.html", jsx: "src/pages/404/index.jsx", isErrorPage: true },
+        { filename: "500.html", jsx: "src/pages/500/index.jsx", isErrorPage: true },
+    ];
+    strictEqual(routeMatch("/", errorFiles), null);
+    strictEqual(routeMatch("/index.html", errorFiles), null);
+    strictEqual(routeMatch("/anything", errorFiles), null);
+});
+
+test("routeMatch still matches normal routes listed alongside error pages", () => {
+    const files = [
+        { filename: "404.html", jsx: "src/pages/404/index.jsx", isErrorPage: true },
+        { path: "about", filename: "about.html", jsx: "src/pages/about/index.jsx" },
+    ];
+    deepStrictEqual(routeMatch("/about", files), {
+        route: files[1],
+        params: Object.create(null),
+    });
+});
+
 test("routeMatch returns null for malformed percent-encoding", () => {
     // Invalid (truncated) UTF-8 / percent sequence should cause decode failure -> null
     const res = routeMatch("/blog/%E0%A4%A", filesFixture);
