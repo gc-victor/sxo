@@ -42,7 +42,6 @@ export async function fetchTemplateFileList(runtime) {
                 Accept: "application/vnd.github.v3+json",
             },
         });
-        clearTimeout(timeoutId);
 
         if (!response.ok) {
             if (response.status === 404) {
@@ -61,8 +60,9 @@ export async function fetchTemplateFileList(runtime) {
             .filter((/** @type {{ type: string, path: string }} */ node) => node.type === "blob")
             .map((/** @type {{ type: string, path: string }} */ node) => node.path);
     } catch (error) {
-        clearTimeout(timeoutId);
         throw new Error(`Failed to fetch template list from GitHub: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+        clearTimeout(timeoutId);
     }
 }
 
@@ -96,7 +96,6 @@ export async function fetchTemplateFile(filePath, projectName) {
             signal: controller.signal,
             headers: { "User-Agent": "sxo-cli" },
         });
-        clearTimeout(timeoutId);
 
         if (!response.ok) {
             throw new Error(`GitHub responded with ${response.status}: ${response.statusText}`);
@@ -119,8 +118,9 @@ export async function fetchTemplateFile(filePath, projectName) {
         const content = buffer.toString("utf8");
         return content.replaceAll("project_name", projectName);
     } catch (error) {
-        clearTimeout(timeoutId);
         throw new Error(`Failed to fetch ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+        clearTimeout(timeoutId);
     }
 }
 

@@ -130,6 +130,24 @@ describe("cli/utils/template-downloader", () => {
             await assert.rejects(() => fetchTemplateFileList("node"), /Failed to fetch template list from GitHub: string error/);
         });
 
+        it("keeps the timeout armed until the template list body is consumed", { timeout: 5000 }, async () => {
+            const originalSetTimeout = global.setTimeout;
+            global.setTimeout = (fn, ms) => originalSetTimeout(fn, Math.min(ms, 50));
+            try {
+                global.fetch = mock.fn(async (_url, options) => ({
+                    ok: true,
+                    json: () =>
+                        new Promise((_, reject) => {
+                            options?.signal?.addEventListener("abort", () => reject(createAbortError()));
+                        }),
+                }));
+
+                await assert.rejects(() => fetchTemplateFileList("node"), /Failed to fetch template list/);
+            } finally {
+                global.setTimeout = originalSetTimeout;
+            }
+        });
+
         it("warns when tree is truncated", async () => {
             mockFetch({
                 ok: true,
@@ -205,6 +223,24 @@ describe("cli/utils/template-downloader", () => {
                 return { ok: false };
             });
             await assert.rejects(() => fetchTemplateFile("templates/node/file.txt", "app"), /Failed to fetch/);
+        });
+
+        it("keeps the timeout armed until the response body is consumed", { timeout: 5000 }, async () => {
+            const originalSetTimeout = global.setTimeout;
+            global.setTimeout = (fn, ms) => originalSetTimeout(fn, Math.min(ms, 50));
+            try {
+                global.fetch = mock.fn(async (_url, options) => ({
+                    ok: true,
+                    arrayBuffer: () =>
+                        new Promise((_, reject) => {
+                            options?.signal?.addEventListener("abort", () => reject(createAbortError()));
+                        }),
+                }));
+
+                await assert.rejects(() => fetchTemplateFile("templates/node/file.txt", "app"), /Failed to fetch/);
+            } finally {
+                global.setTimeout = originalSetTimeout;
+            }
         });
 
         it("handles non-Error objects in catch block", async () => {
