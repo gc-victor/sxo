@@ -278,5 +278,23 @@ describe("ReactiveComponent State Management (Core)", () => {
             expect(orphanSpan.textContent).toBe("Orphan");
             cleanup();
         });
+
+        it("refreshes bindings registered before the first setState", () => {
+            class LateStateComponent extends TestReactiveComponent {
+                message!: string;
+            }
+            customElements.define("late-state-component", LateStateComponent);
+
+            const { component, cleanup } = createComponent<LateStateComponent>(
+                "late-state-component",
+                {},
+                '<span $bind-text="message"></span>',
+            );
+            component.testSetState("message", "hello");
+
+            const span = component.querySelector("span") as HTMLSpanElement;
+            expect(span.textContent).toBe("hello");
+            cleanup();
+        });
     });
 });

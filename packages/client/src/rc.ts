@@ -408,6 +408,7 @@ export class ReactiveComponent extends HTMLElement {
         if (!this.state.has(key)) {
             this.state.set(key, signal(coercedValue as unknown));
             this.defineStateProperty(key);
+            this.handleStateChange(key);
         } else {
             const stateSignal = this.state.get(key);
             if (stateSignal && stateSignal() !== coercedValue) {
