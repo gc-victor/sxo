@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { DANGER_OUTPUT_DIR, PAGES_DIR, PORT, ROUTES_FILE, SRC_DIR } from "../../constants.js";
 import { createFileReader, createTextReader } from "../shared/file-readers.js";
 import { fromWebResponse, toWebRequest } from "../shared/http-adapters.js";
@@ -38,7 +39,7 @@ const publicPath = process.env.PUBLIC_PATH ?? "/";
 const resolvedStaticDir = path.resolve(DANGER_OUTPUT_DIR ? path.join(DANGER_OUTPUT_DIR, "client") : "./dist/client");
 const resolvedSrcDir = path.resolve(SRC_DIR || "./src");
 const resolvedRoutesPath = path.resolve(ROUTES_FILE);
-const hotReplaceClientPath = path.resolve(import.meta.dirname, "../hot-replace.client.js");
+const hotReplaceClientPath = fileURLToPath(new URL("../hot-replace.client.js", import.meta.url));
 
 let esbuildError = "";
 /** @type {Route[]} */
