@@ -22,7 +22,22 @@ async function validateProjectDirectory(directory, field, cwd) {
     }
 }
 
-function validateOutDir(outDir, cwd) {
+async function resolveRealPath(target) {
+    let current = target;
+    const missing = [];
+    for (;;) {
+        try {
+            return path.join(await realpath(current), ...missing);
+        } catch (_err) {
+            missing.unshift(path.basename(current));
+            const parent = path.dirname(current);
+            if (parent === current) return path.join(current, ...missing);
+            current = parent;
+        }
+    }
+}
+
+async function validateOutDir(outDir, cwd) {
     if (typeof outDir !== "string" || !path.isAbsolute(outDir)) throw new Error(`Invalid outDir: ${outDir}. Expected an absolute path.`);
 
     const resolvedOutDir = path.resolve(outDir);
@@ -31,18 +46,26 @@ function validateOutDir(outDir, cwd) {
         throw new Error(`Invalid outDir: "${outDir}" attempts to escape project directory. Path must be within "${cwd}".`);
     }
 
-    const dangerousPaths = [
-        normalizedProjectRoot,
-        path.join(normalizedProjectRoot, "src"),
-        path.join(normalizedProjectRoot, "node_modules"),
-    ];
-    const normalizedOutDir = resolvedOutDir.endsWith(path.sep) ? resolvedOutDir.slice(0, -1) : resolvedOutDir;
-    for (const dangerousPath of dangerousPaths) {
-        const normalizedDangerous = dangerousPath.endsWith(path.sep) ? dangerousPath.slice(0, -1) : dangerousPath;
-        if (normalizedOutDir === normalizedDangerous) {
-            throw new Error(
-                `Invalid outDir: "${outDir}" targets a protected directory. Use a dedicated output directory like "dist" or "build".`,
-            );
+    // Realpath the deepest existing ancestor so symlinks cannot smuggle the
+    // output directory in or out of the project.
+    const realOutDir = await resolveRealPath(resolvedOutDir);
+    const realProjectRoot = await resolveRealPath(normalizedProjectRoot);
+
+    const relative = path.relative(realProjectRoot, realOutDir);
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+        throw new Error(`Invalid outDir: "${outDir}" attempts to escape project directory. Path must be within "${cwd}".`);
+    }
+
+    // path.resolve and realpath never yield a trailing separator, so these
+    // comparisons need no normalization.
+    const candidates = new Set([resolvedOutDir, realOutDir]);
+    for (const root of [normalizedProjectRoot, realProjectRoot]) {
+        for (const dangerous of [root, path.join(root, "src"), path.join(root, "node_modules")]) {
+            if (candidates.has(dangerous)) {
+                throw new Error(
+                    `Invalid outDir: "${outDir}" targets a protected directory. Use a dedicated output directory like "dist" or "build".`,
+                );
+            }
         }
     }
 }
@@ -82,7 +105,7 @@ export async function validateConfig(merged, cwd) {
         throw new Error(`Invalid pagesDir: ${merged.pagesDir}. Expected a non-empty string path.`);
     await validateProjectDirectory(merged.pagesDir, "pagesDir", cwd);
 
-    validateOutDir(merged.outDir, cwd);
+    await validateOutDir(merged.outDir, cwd);
 
     if (
         typeof merged.clientDir !== "string" ||

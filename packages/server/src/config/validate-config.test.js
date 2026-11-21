@@ -238,6 +238,73 @@ describe("config/validate-config.js", () => {
         });
     });
 
+    describe("Validation: outDir containment", () => {
+        const getBaseConfig = (outDir) => ({
+            port: 3000,
+            pagesDir: "src/pages",
+            outDir,
+            clientDir: "client",
+            componentsDir: "src/components",
+        });
+
+        it("should accept a valid outDir that does not exist yet", async () => {
+            const projectDir = path.join(testBaseDir, "project-outdir-nonexistent");
+            await fsp.mkdir(projectDir, { recursive: true });
+
+            await validateConfig(getBaseConfig(path.join(projectDir, "dist", "client")), projectDir);
+        });
+
+        it("should reject a sibling directory sharing a name prefix", async () => {
+            const projectDir = path.join(testBaseDir, "project-sibling");
+            await fsp.mkdir(projectDir, { recursive: true });
+
+            const config = getBaseConfig(path.join(testBaseDir, "project-sibling-dist"));
+
+            await assert.rejects(validateConfig(config, projectDir), /Invalid outDir.*attempts to escape project directory/);
+        });
+
+        it("should reject a symlinked outDir pointing outside the project", async (t) => {
+            if (!symlinksSupported) return t.skip("Symlinks are not supported on this platform");
+
+            const projectDir = path.join(testBaseDir, "project-outdir-symlink");
+            const outsideDir = path.join(testBaseDir, "outside-outdir-symlink");
+            await fsp.mkdir(projectDir, { recursive: true });
+            await fsp.mkdir(outsideDir, { recursive: true });
+            await fsp.symlink(outsideDir, path.join(projectDir, "dist"));
+
+            const config = getBaseConfig(path.join(projectDir, "dist"));
+
+            await assert.rejects(validateConfig(config, projectDir), /Invalid outDir.*attempts to escape project directory/);
+        });
+
+        it("should reject a nonexistent outDir beneath a symlinked parent", async (t) => {
+            if (!symlinksSupported) return t.skip("Symlinks are not supported on this platform");
+
+            const projectDir = path.join(testBaseDir, "project-outdir-symlink-parent");
+            const outsideDir = path.join(testBaseDir, "outside-outdir-symlink-parent");
+            await fsp.mkdir(projectDir, { recursive: true });
+            await fsp.mkdir(outsideDir, { recursive: true });
+            await fsp.symlink(outsideDir, path.join(projectDir, "link"));
+
+            const config = getBaseConfig(path.join(projectDir, "link", "dist"));
+
+            await assert.rejects(validateConfig(config, projectDir), /Invalid outDir.*attempts to escape project directory/);
+        });
+
+        it("should reject a canonical outDir targeting the real project root via symlink", async (t) => {
+            if (!symlinksSupported) return t.skip("Symlinks are not supported on this platform");
+
+            const projectDir = path.join(testBaseDir, "project-outdir-root-symlink");
+            const aliasDir = path.join(projectDir, "root-alias");
+            await fsp.mkdir(projectDir, { recursive: true });
+            await fsp.symlink(projectDir, aliasDir);
+
+            const config = getBaseConfig(aliasDir);
+
+            await assert.rejects(validateConfig(config, projectDir), /Invalid outDir.*protected directory/);
+        });
+    });
+
     describe("Security: Reject escape (no symlinks required)", () => {
         it("should reject symlinks that resolve outside the project directory", async (t) => {
             if (!(await canCreateSymlinks())) return t.skip("Symlinks are not supported on this platform");
