@@ -120,6 +120,18 @@ export interface Context {
 export type Definition = (this: Element, context: Context) => unknown;
 
 /**
+ * Options for define()
+ */
+export interface DefineOptions {
+    /**
+     * Attribute names the component observes. Required for the
+     * `attributeChanged` lifecycle callback to fire; unlisted attribute
+     * changes are ignored by the custom element machinery.
+     */
+    observedAttributes?: string[];
+}
+
+/**
  * ReactiveComponent wrapper for define API
  */
 class Define extends ReactiveComponent {
@@ -341,6 +353,8 @@ class Define extends ReactiveComponent {
 
     // Static property to store definition
     static __definition?: Definition;
+
+    static observedAttributes?: string[];
 }
 
 /**
@@ -348,6 +362,8 @@ class Define extends ReactiveComponent {
  *
  * @param name The kebab-case name for the custom element
  * @param definition A named function that defines the component
+ * @param options Component options; `observedAttributes` enables the
+ *   `attributeChanged` lifecycle callback for the listed attributes
  * @returns The custom element constructor
  *
  * @example
@@ -383,12 +399,13 @@ class Define extends ReactiveComponent {
  * });
  * ```
  */
-export function define(name: string, definition: Definition): CustomElementConstructor {
+export function define(name: string, definition: Definition, { observedAttributes = [] }: DefineOptions = {}): CustomElementConstructor {
     const elementName = name;
 
     // Create a new class for this specific component
     class ComponentClass extends Define {
         static override __definition = definition;
+        static override observedAttributes = observedAttributes;
     }
 
     // Register the custom element

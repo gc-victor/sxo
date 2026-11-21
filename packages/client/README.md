@@ -35,7 +35,7 @@ define("rc-counter", ({ $state, $on }) => {
 
 ## API
 
-- **`define(tag, definition)`** — register a custom element. The definition receives a context with `$state`, `$on`, `$bind`, `$ref`, `$compute`, `$effect`, and `$element`, and may return lifecycle methods (`connected`, `disconnected`, `adopted`, `attributeChanged`).
+- **`define(tag, definition, options?)`** — register a custom element. The definition receives a context with `$state`, `$on`, `$bind`, `$ref`, `$compute`, `$effect`, and `$element`, and may return lifecycle methods (`connected`, `disconnected`, `adopted`, `attributeChanged`). Pass `{ observedAttributes: ["mode"] }` as `options` so `attributeChanged` fires for changes to those attributes.
 - **`ReactiveComponent`** — base class for class-based authoring.
 - **`createContext(stateKey)`** — share state between components via `exposeContext`/`consumeContext`.
 

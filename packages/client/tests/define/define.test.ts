@@ -969,4 +969,57 @@ describe("Define", () => {
             expect(component.getState("value")).toBe("test");
         });
     });
+
+    describe("Observed Attributes", () => {
+        it("should fire attributeChanged with old and new values for observed attributes", () => {
+            const changes: Array<{ name: string; oldValue: string | null; newValue: string | null }> = [];
+
+            define(
+                "observed-attrs-test",
+                function ObservedAttrsTest() {
+                    return {
+                        attributeChanged: (name: string, oldValue: string | null, newValue: string | null) => {
+                            changes.push({ name, oldValue, newValue });
+                        },
+                    };
+                },
+                { observedAttributes: ["mode"] },
+            );
+
+            const { root, cleanup: cleanupFn } = createFixture("<observed-attrs-test></observed-attrs-test>");
+            cleanup = cleanupFn;
+            const el = root.querySelector("observed-attrs-test") as HTMLElement;
+
+            el.setAttribute("mode", "dark");
+            expect(changes).toEqual([{ name: "mode", oldValue: null, newValue: "dark" }]);
+
+            el.setAttribute("mode", "light");
+            expect(changes[1]).toEqual({ name: "mode", oldValue: "dark", newValue: "light" });
+        });
+
+        it("should not fire attributeChanged for unobserved attributes", () => {
+            const seen: string[] = [];
+
+            define(
+                "unobserved-attrs-test",
+                function UnobservedAttrsTest() {
+                    return {
+                        attributeChanged: (name: string) => {
+                            seen.push(name);
+                        },
+                    };
+                },
+                { observedAttributes: ["mode"] },
+            );
+
+            const { root, cleanup: cleanupFn } = createFixture("<unobserved-attrs-test></unobserved-attrs-test>");
+            cleanup = cleanupFn;
+            const el = root.querySelector("unobserved-attrs-test") as HTMLElement;
+
+            el.setAttribute("other", "value");
+            el.setAttribute("mode", "on");
+
+            expect(seen).toEqual(["mode"]);
+        });
+    });
 });
