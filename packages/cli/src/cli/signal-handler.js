@@ -1,5 +1,8 @@
 import process from "node:process";
 
+/** @type {number} Count of children currently receiving forwarded signals. */
+let activeChildren = 0;
+
 /**
  * Forward SIGINT and SIGTERM from parent to child with forced kill timeout.
  *
@@ -29,23 +32,33 @@ export function forwardSignals(child, terminateProcess, forceKillAfterMs) {
     const onSigint = makeHandler("SIGINT");
     const onSigterm = makeHandler("SIGTERM");
 
+    activeChildren++;
+
     process.on("SIGINT", onSigint);
     process.on("SIGTERM", onSigterm);
 
     cleanups.push(() => process.off("SIGINT", onSigint));
     cleanups.push(() => process.off("SIGTERM", onSigterm));
 
-    // Clean these on child exit
-    const onChildExit = () => {
+    let released = false;
+    const releaseChild = () => {
+        if (released) return;
+        released = true;
         try {
             process.off("SIGINT", onSigint);
             process.off("SIGTERM", onSigterm);
         } catch (err) {
             process.stderr.write(`Signal cleanup error: ${/** @type {Error} */ (err).message}\n`);
         }
+        activeChildren--;
     };
-    child.once("exit", onChildExit);
-    cleanups.push(() => child.off("exit", onChildExit));
+
+    // Clean these on child exit
+    child.once("exit", releaseChild);
+    cleanups.push(() => {
+        child.off("exit", releaseChild);
+        releaseChild();
+    });
 
     return cleanups;
 }
@@ -92,13 +105,30 @@ export function terminate(child, signal = "SIGTERM", forceAfterMs = 5000) {
  *
  * Registers SIGINT/SIGTERM handlers that:
  * - Clear the current line (^C artifact) from terminal
+ *
+ * When no child process is active, terminates the CLI with the conventional
+ * exit code (130 for SIGINT, 143 for SIGTERM) so child-less commands respond
+ * to Ctrl+C. When a child owns the terminal (forwardSignals installed), the
+ * existing forwarding/child-exit flow decides the outcome.
+ *
+ * @param {{ exit?: (code: number) => void }} [options] - Injectable exit function (defaults to process.exit)
+ * @returns {() => void} Cleanup function removing the registered handlers
  */
-export function shutdownHandler() {
-    const shutdown = () => {
+export function shutdownHandler({ exit = (code) => process.exit(code) } = {}) {
+    const shutdown = (/** @type {NodeJS.Signals} */ sig) => {
         // Clear the ^C and move cursor to beginning of line
         process.stdout.write("\r\u001b[2K");
+        if (activeChildren > 0) return;
+        exit(sig === "SIGINT" ? 130 : 143);
     };
 
-    process.on("SIGINT", shutdown);
-    process.on("SIGTERM", shutdown);
+    const onSigint = () => shutdown("SIGINT");
+    const onSigterm = () => shutdown("SIGTERM");
+    process.on("SIGINT", onSigint);
+    process.on("SIGTERM", onSigterm);
+
+    return () => {
+        process.off("SIGINT", onSigint);
+        process.off("SIGTERM", onSigterm);
+    };
 }

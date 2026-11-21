@@ -82,6 +82,8 @@ test("forwardSignals: registers SIGINT and SIGTERM handlers on process", () => {
     assert.strictEqual(typeof cleanups[0], "function", "first cleanup should be function");
     assert.strictEqual(typeof cleanups[1], "function", "second cleanup should be function");
     assert.strictEqual(typeof cleanups[2], "function", "third cleanup should be function");
+
+    for (const cleanup of cleanups) cleanup();
 });
 
 test("forwardSignals: calls terminateProcess with correct signal and timeout", () => {
@@ -92,10 +94,12 @@ test("forwardSignals: calls terminateProcess with correct signal and timeout", (
         receivedTimeout = timeout;
     };
 
-    forwardSignals(createMockChild(), terminateProcess, 3000);
+    const cleanups = forwardSignals(createMockChild(), terminateProcess, 3000);
 
     assert.strictEqual(receivedSignal, null, "should not call terminateProcess initially");
     assert.strictEqual(receivedTimeout, null, "should not call terminateProcess initially");
+
+    for (const cleanup of cleanups) cleanup();
 });
 
 test("forwardSignals: sets up child exit handler for cleanup", () => {
@@ -113,6 +117,8 @@ test("forwardSignals: sets up child exit handler for cleanup", () => {
     assert.ok(exitHandler, "should register exit handler on child");
     assert.strictEqual(typeof exitHandler, "function", "exit handler should be function");
     assert.strictEqual(cleanups.length, 3, "should return 3 cleanup functions");
+
+    for (const cleanup of cleanups) cleanup();
 });
 
 test("forwardSignals: child exit handler removes signal listeners", () => {
@@ -153,7 +159,7 @@ test("forwardSignals: cleanup functions remove listeners", () => {
             cleanup();
         }
 
-        assert.strictEqual(offCalls.length, 2, "should call process.off 2 times for signal cleanup");
+        assert.ok(offCalls.length >= 2, "should call process.off for SIGINT and SIGTERM cleanup");
         assert.ok(
             offCalls.some((c) => c.event === "SIGINT"),
             "should cleanup SIGINT",
@@ -376,27 +382,62 @@ test("terminate: logs force SIGKILL errors instead of silently ignoring", async 
     }
 });
 
-test("shutdownHandler: SIGINT clears terminal", () => {
+test("shutdownHandler: SIGINT clears terminal and exits 130 when no child is active", () => {
     const stdout = captureStdout();
+    const exits = [];
 
     try {
-        shutdownHandler();
+        const cleanup = shutdownHandler({ exit: (code) => exits.push(code) });
         process.emit("SIGINT");
 
         assert.ok(stdout.getOutput().includes("\r\u001b[2K"), "should clear terminal line");
+        assert.deepEqual(exits, [130], "should exit with the SIGINT convention code");
+        cleanup();
     } finally {
         stdout.restore();
     }
 });
 
-test("shutdownHandler: SIGTERM clears terminal", () => {
+test("shutdownHandler: SIGTERM clears terminal and exits 143 when no child is active", () => {
     const stdout = captureStdout();
+    const exits = [];
 
     try {
-        shutdownHandler();
+        const cleanup = shutdownHandler({ exit: (code) => exits.push(code) });
         process.emit("SIGTERM");
 
         assert.ok(stdout.getOutput().includes("\r\u001b[2K"), "should clear terminal line");
+        assert.deepEqual(exits, [143], "should exit with the SIGTERM convention code");
+        cleanup();
+    } finally {
+        stdout.restore();
+    }
+});
+
+test("shutdownHandler: does not exit while a forwarded child is active", () => {
+    const stdout = captureStdout();
+    const exits = [];
+    let onChildExit = null;
+
+    try {
+        const child = createMockChild({
+            once: (event, handler) => {
+                if (event === "exit") {
+                    onChildExit = handler;
+                }
+            },
+        });
+        forwardSignals(child, () => {}, 5000);
+        const cleanup = shutdownHandler({ exit: (code) => exits.push(code) });
+
+        process.emit("SIGINT");
+        assert.deepEqual(exits, [], "should not exit while a child is active");
+
+        if (onChildExit) onChildExit(0, null);
+        process.emit("SIGINT");
+        assert.deepEqual(exits, [130], "should exit after the child is released");
+
+        cleanup();
     } finally {
         stdout.restore();
     }
