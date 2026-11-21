@@ -46,6 +46,12 @@ describe("Security Headers", () => {
                 assets: { css: [], js: [] },
                 generated: true,
             },
+            {
+                path: "blog/[slug]",
+                filename: "blog/[slug]/index.html",
+                jsx: "src/pages/blog/[slug]/index.jsx",
+                assets: { css: [], js: [] },
+            },
         ];
 
         const modules = {
@@ -57,6 +63,10 @@ describe("Security Headers", () => {
             },
             "src/pages/static/index.jsx": {
                 default: async () => "<html><head><title>Static</title></head><body><h1>Static</h1></body></html>",
+            },
+            "src/pages/blog/[slug]/index.jsx": {
+                default: async (params) =>
+                    `<html><head><title>${params.slug}</title></head><body><h1>Post: ${params.slug}</h1></body></html>`,
             },
         };
 
@@ -322,6 +332,42 @@ describe("Security Headers", () => {
             assert.equal(result.route.filename, "blog/[slug]/index.html");
             assert.equal(typeof result.params, "object");
             assert.equal(result.params.slug, "hello-world");
+        });
+    });
+
+    describe("URL Decoding Security (decoded exactly once)", () => {
+        it("should reject doubly-encoded dot segments as invalid route parameters", async () => {
+            const handler = createProdHandler(config);
+            const response = await getResponse(handler, createRequest("/blog/%252e%252e"));
+
+            assert.equal(response.status, 400);
+            assertSecurityHeaders(response, "invalid-params response");
+        });
+
+        it("should decode a normally encoded slug exactly once and still match", async () => {
+            const handler = createProdHandler(config);
+            const response = await getResponse(handler, createRequest("/blog/hello%2Dworld"));
+
+            assert.equal(response.status, 200);
+            const body = await response.text();
+            assert.ok(body.includes("Post: hello-world"), "decoded slug should reach the page");
+            assertSecurityHeaders(response, "encoded-slug response");
+        });
+
+        it("should serve the root route when the URL parser folds encoded dot segments", async () => {
+            const handler = createProdHandler(config);
+            const response = await getResponse(handler, createRequest("/blog/%2e%2e"));
+
+            assert.equal(response.status, 200);
+            const body = await response.text();
+            assert.ok(body.includes("<h1>Home</h1>"), "dot-segment fold should serve the root page");
+        });
+
+        it("should return 400 for malformed percent-encoding", async () => {
+            const handler = createProdHandler(config);
+            const response = await getResponse(handler, createRequest("/blog/%E0%A4%A"));
+
+            assert.equal(response.status, 400);
         });
     });
 });

@@ -160,6 +160,28 @@ describe("core-handler.js", () => {
             });
         });
 
+        describe("When URL pathname is doubly encoded", () => {
+            it("should reject doubly-encoded dot segments as invalid route parameters", async () => {
+                mockGetRoutes = () => [{ path: "blog/[slug]", jsx: "/path/to/blog.jsx" }];
+                mockLoadJsxModule = async () => async (params) => `<html><body>Slug: ${params.slug}</body></html>`;
+                setupHandler();
+
+                const response = await handler(makeRequest("/blog/%252e%252e"));
+                deepStrictEqual(response.status, 400);
+            });
+
+            it("should decode normally encoded slugs exactly once and still match", async () => {
+                mockGetRoutes = () => [{ path: "blog/[slug]", jsx: "/path/to/blog.jsx" }];
+                mockLoadJsxModule = async () => async (params) => `<html><body>Slug: ${params.slug}</body></html>`;
+                setupHandler();
+
+                const response = await handler(makeRequest("/blog/hello%2Dworld"));
+                deepStrictEqual(response.status, 200);
+                const body = await response.text();
+                ok(body.includes("Slug: hello-world"), "decoded slug should reach the page");
+            });
+        });
+
         describe("When middleware returns response", () => {
             it("should short-circuit and return middleware response", async () => {
                 const middlewareResponse = new Response("Middleware handled", { status: 403 });

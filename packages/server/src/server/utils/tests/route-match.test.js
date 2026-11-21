@@ -297,3 +297,29 @@ test("routeMatch dynamic route catches non-matching siblings", () => {
     strictEqual(result?.route?.path, "blog/[slug]", "Dynamic route should match /blog/other");
     strictEqual(result?.params?.slug, "other", "Should capture slug param");
 });
+
+test("routeMatch decodes the pathname exactly once: doubly-encoded dot segments fail slug validation", () => {
+    deepStrictEqual(routeMatch("/blog/%252e%252e", filesFixture), { invalid: true });
+});
+
+test("routeMatch decodes the pathname exactly once: doubly-encoded slashes fail slug validation", () => {
+    deepStrictEqual(routeMatch("/blog/hello%252fworld", filesFixture), { invalid: true });
+});
+
+test("routeMatch still matches normally encoded slugs after a single decode", () => {
+    const expected = Object.create(null);
+    expected.slug = "hello-world";
+    deepStrictEqual(routeMatch("/blog/hello%2Dworld", filesFixture), {
+        route: filesFixture[2],
+        params: expected,
+    });
+});
+
+test("routeMatch does not fold dot segments itself (handlers pass URL-normalized paths)", () => {
+    const expected = Object.create(null);
+    expected.slug = "..";
+    deepStrictEqual(routeMatch("/blog/%2e%2e", filesFixture), {
+        route: filesFixture[2],
+        params: expected,
+    });
+});

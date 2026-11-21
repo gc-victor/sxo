@@ -118,6 +118,19 @@ describe("handleSSR", () => {
 
             strictEqual([400, 404].includes(response.status), true);
         });
+
+        test("should decode a normally encoded slug exactly once and inject it for hot-reload", async () => {
+            const handler = createHandler({
+                getRoutes: () => [createMockRoute({ path: "blog/[slug]" })],
+                loadJsxModule: async () => (params) => `<html><head></head><body>Slug: ${params.slug}</body></html>`,
+            });
+            const response = await handler.handleSSR(makeRequest("/blog/hello%2Dworld"), false);
+
+            assertStatus(response, 200);
+            const body = await response.text();
+            strictEqual(body.includes("Slug: hello-world"), true);
+            strictEqual(body.includes("hotReplace('/blog/hello-world')"), true);
+        });
     });
 
     describe("publicPath handling", () => {

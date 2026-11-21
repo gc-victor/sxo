@@ -65,13 +65,14 @@ export function createSSRHandler(config) {
             return badRequestResponse(request, { message: "Failed to parse URL" });
         }
 
-        // Use pre-matched route if provided, otherwise match route internally
+        // Use pre-matched route if provided, otherwise match the raw pathname
+        // (decoded exactly once inside routeMatch)
         let found;
         if (route) {
             found = { route, params: params || {} };
         } else {
             const routes = getRoutes();
-            found = routeMatch(decodedPathname, routes);
+            found = routeMatch(url.pathname, routes);
         }
 
         // --- 404 handling ---

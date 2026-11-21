@@ -121,20 +121,19 @@ async function handleMiddlewareError(error, request, securityHeaders) {
 }
 
 /**
- * Decode pathname safely and return error response on failure.
+ * Reject malformed percent-encoding.
  * @param {string} pathname
  * @param {Request} request
  * @param {Record<string, string> | null} securityHeaders
- * @returns {{ success: true, pathname: string } | { success: false, response: Response }}
+ * @returns {Response | null} 400 response on failure, null when the encoding is valid
  */
-function decodePathnameSafe(pathname, request, securityHeaders) {
+function validatePathnameEncoding(pathname, request, securityHeaders) {
     try {
-        const decoded = decodeURIComponentSafe(pathname);
-        return { success: true, pathname: decoded };
+        decodeURIComponentSafe(pathname);
+        return null;
     } catch (error) {
         logger.warn({ err: error }, "Bad Request: failed to parse URL");
-        const response = badRequestResponse(request, { message: "Failed to parse URL", securityHeaders });
-        return { success: false, response };
+        return badRequestResponse(request, { message: "Failed to parse URL", securityHeaders });
     }
 }
 
@@ -229,7 +228,7 @@ async function handleSSRWithErrorHandling(
 /**
  * Options for handleRequest.
  * @typedef {object} HandleRequestOptions
- * @property {string} [decodedPathname] - Pre-decoded pathname
+ * @property {string} [pathname] - Raw (percent-encoded) pathname; decoded once during route matching
  * @property {boolean} [skipMiddleware] - Skip middleware execution
  */
 
@@ -274,7 +273,7 @@ export function createProdHandler(config) {
      */
     async function handleRequest(request, env = {}, options = {}) {
         const url = new URL(request.url);
-        const pathname = options.decodedPathname || url.pathname;
+        const pathname = options.pathname || url.pathname;
         const isHead = request.method === HTTP_METHOD_HEAD;
 
         // Validate URL length
@@ -309,17 +308,15 @@ export function createProdHandler(config) {
             return { type: "response", response: optionsResponse() };
         }
 
-        // Decode pathname
-        const decodeResult = decodePathnameSafe(pathname, request, securityHeaders);
-        if (!decodeResult.success) {
-            return { type: "response", response: decodeResult.response };
+        // Validate encoding only; routeMatch decodes the raw pathname exactly once
+        const badEncoding = validatePathnameEncoding(pathname, request, securityHeaders);
+        if (badEncoding) {
+            return { type: "response", response: badEncoding };
         }
-
-        const decodedPathname = decodeResult.pathname;
 
         // Match route
         const routes = getRoutes();
-        const match = routeMatch(decodedPathname, routes);
+        const match = routeMatch(pathname, routes);
 
         // No match -> 404
         if (!match) {

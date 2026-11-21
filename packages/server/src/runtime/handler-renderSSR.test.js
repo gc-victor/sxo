@@ -321,5 +321,24 @@ describe("renderSSR helper function", () => {
 
             ok(result.includes("Params: {}"), "should use empty params when provided");
         });
+
+        test("When URL contains a doubly-encoded slug, then invalid match yields no params", async () => {
+            const route = {
+                path: "blog/[slug]",
+                filename: "blog-slug.html",
+                jsx: "src/pages/blog/[slug]/index.jsx",
+                assets: {},
+            };
+            const modules = {
+                "src/pages/blog/[slug]/index.jsx": {
+                    default: (params) => `<html><body>Params: ${JSON.stringify(params)}</body></html>`,
+                },
+            };
+            const request = new Request("http://localhost/blog/%252e%252e");
+
+            const result = await renderSSR(route, request, modules);
+
+            ok(result.includes("Params: {}"), "invalid slug match should not expose decoded params");
+        });
     });
 });

@@ -597,15 +597,25 @@ describe("createProdHandler", () => {
         });
     });
 
-    describe("pre-decoded pathname option", () => {
-        it("uses decodedPathname option when provided", async () => {
+    describe("raw pathname option", () => {
+        it("uses options.pathname as the raw pathname, decoded once during matching", async () => {
             const handler = createProdHandler(config);
             const request = new Request("http://localhost:3000/%2Fweird");
 
-            const result = await handler.handleRequest(request, {}, { decodedPathname: "about" });
+            const result = await handler.handleRequest(request, {}, { pathname: "/about" });
             const response = await assertResponseResult(result, 200);
 
             await assertResponseBody(response, "<h1>About</h1>");
+        });
+
+        it("does not double-decode an encoded options.pathname", async () => {
+            const handler = createProdHandler(config);
+            const request = new Request("http://localhost:3000/ignored");
+
+            const result = await handler.handleRequest(request, {}, { pathname: "/posts/hello%252Dworld" });
+            const response = await assertResponseResult(result, 400);
+
+            assert.ok(response.headers.get("Content-Type")?.includes("text/html"));
         });
     });
 });

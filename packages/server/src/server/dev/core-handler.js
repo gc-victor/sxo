@@ -140,22 +140,22 @@ export function createDevHandler(config) {
             return await ssrHandler.handle500(/** @type {Error} */ (err), isHead);
         }
 
-        let decodedPathname;
+        // Validate encoding only; route matching uses the raw pathname
         try {
-            decodedPathname = decodeURIComponentSafe(pathname);
+            decodeURIComponentSafe(pathname);
         } catch {
             return badRequestResponse(request, { message: "Failed to parse URL" });
         }
 
         const routes = getRoutes();
-        const found = routeMatch(decodedPathname, routes);
+        const found = routeMatch(pathname, routes);
 
         if (!found) {
             return await ssrHandler.handle404(isHead);
         }
 
         if ("invalid" in found && found.invalid) {
-            const err = new Error(`Invalid route parameters: ${decodedPathname}`);
+            const err = new Error(`Invalid route parameters: ${pathname}`);
             return await ssrHandler.handle500(err, isHead, 400);
         }
 
