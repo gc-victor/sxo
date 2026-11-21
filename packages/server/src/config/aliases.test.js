@@ -265,4 +265,55 @@ describe("Node.js alias loader hook", () => {
         assert.equal(await resolveAlias("@utils/view", {}, resolveNext), pathToFileURL(path.join(target, "view.tsx")).href);
         assert.equal(await resolveAlias("react", {}, resolveNext), "react");
     });
+
+    it("resolves @utils/<file> through the loader hook for a wildcard imports key", async () => {
+        const srcDir = path.join(tmp, "src");
+        const pagesDir = path.join(srcDir, "pages");
+        await mkdir(pagesDir, { recursive: true });
+
+        await writeFile(
+            path.join(tmp, "package.json"),
+            JSON.stringify({
+                imports: { "#utils/*": "./src/utils/*" },
+            }),
+        );
+        const helperPath = path.join(tmp, "src", "utils", "helper.ts");
+        await mkdir(path.dirname(helperPath), { recursive: true });
+        await writeFile(helperPath, "export default 1;");
+
+        const aliases = resolveAliases(srcDir, pagesDir, tmp);
+        initialize({ aliasMap: { "@utils": aliases["@utils"] }, projectRoot: tmp });
+
+        const resolveNext = async (specifier) => specifier;
+        assert.equal(await resolveAlias("@utils/helper", {}, resolveNext), pathToFileURL(helperPath).href);
+    });
+
+    it("prefers the longest matching alias for overlapping wildcard imports", async () => {
+        const srcDir = path.join(tmp, "src");
+        const pagesDir = path.join(srcDir, "pages");
+        await mkdir(pagesDir, { recursive: true });
+
+        await writeFile(
+            path.join(tmp, "package.json"),
+            JSON.stringify({
+                imports: {
+                    "#utils/*": "./src/utils/*",
+                    "#utils/internal/*": "./src/special/*",
+                },
+            }),
+        );
+        const specialHelperPath = path.join(tmp, "src", "special", "helper.ts");
+        await mkdir(path.dirname(specialHelperPath), { recursive: true });
+        await writeFile(specialHelperPath, "export default 1;");
+        const plainHelperPath = path.join(tmp, "src", "utils", "helper.ts");
+        await mkdir(path.dirname(plainHelperPath), { recursive: true });
+        await writeFile(plainHelperPath, "export default 2;");
+
+        const aliases = resolveAliases(srcDir, pagesDir, tmp);
+        initialize({ aliasMap: aliases, projectRoot: tmp });
+
+        const resolveNext = async (specifier) => specifier;
+        assert.equal(await resolveAlias("@utils/internal/helper", {}, resolveNext), pathToFileURL(specialHelperPath).href);
+        assert.equal(await resolveAlias("@utils/helper", {}, resolveNext), pathToFileURL(plainHelperPath).href);
+    });
 });

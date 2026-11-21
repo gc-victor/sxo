@@ -161,7 +161,7 @@ function readPackageImportsAliases(cwd, pagesDir) {
                 if (path.extname(resolved)) {
                     resolved = path.dirname(resolved);
                 }
-                aliases[key.replace("#", "@")] = path.resolve(cwd, resolved);
+                aliases[key.replace("#", "@").replace(/\/\*$/, "")] = path.resolve(cwd, resolved);
             }
         }
 
@@ -263,10 +263,12 @@ export function initialize(data) {
 }
 
 function findMatchingAlias(specifier) {
+    let best = null;
     for (const alias of Object.keys(hookAliasMap)) {
-        if (specifier.startsWith(`${alias}/`) || specifier === alias) return alias;
+        const matches = specifier.startsWith(`${alias}/`) || specifier === alias;
+        if (matches && (best === null || alias.length > best.length)) best = alias;
     }
-    return null;
+    return best;
 }
 
 function resolveAliasPath(specifier, alias, context, nextResolve) {
