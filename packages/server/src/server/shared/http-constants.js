@@ -123,6 +123,12 @@ export const HTTP_HEADER_X_FRAME_OPTIONS = "X-Frame-Options";
 export const HTTP_HEADER_X_CONTENT_TYPE_OPTIONS = "X-Content-Type-Options";
 
 /**
+ * HTTP Content-Length header.
+ * @type {string}
+ */
+export const HTTP_HEADER_CONTENT_LENGTH = "Content-Length";
+
+/**
  * HTML MIME type with UTF-8 charset.
  * @type {string}
  */

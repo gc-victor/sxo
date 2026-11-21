@@ -6,7 +6,12 @@
 
 /// <reference types="../../types/index.d.ts" />
 
-import { HTTP_HEADER_CACHE_CONTROL, HTTP_HEADER_CONTENT_TYPE, MIME_TYPE_HTML_UTF8 } from "../shared/http-constants.js";
+import {
+    HTTP_HEADER_CACHE_CONTROL,
+    HTTP_HEADER_CONTENT_LENGTH,
+    HTTP_HEADER_CONTENT_TYPE,
+    MIME_TYPE_HTML_UTF8,
+} from "../shared/http-constants.js";
 import { withSecurityHeaders } from "../shared/security-headers.js";
 import { injectAssets } from "../utils/inject-assets.js";
 import { logger } from "../utils/logger.js";
@@ -39,12 +44,12 @@ export async function executeSSR(route, params, modules, normalizedPublicPath, i
 
     const page = await renderFn(params, request);
     if (page instanceof Response) {
-        return processResponsePage(page, route, normalizedPublicPath, isHead);
+        return processResponsePage(page, route, normalizedPublicPath, isHead, securityHeaders);
     }
     return createRenderedPageResponse(page, route, normalizedPublicPath, isHead, securityHeaders);
 }
 
-async function processResponsePage(page, route, normalizedPublicPath, isHead) {
+async function processResponsePage(page, route, normalizedPublicPath, isHead, securityHeaders) {
     const contentType = page.headers.get(HTTP_HEADER_CONTENT_TYPE) || "";
     if (!contentType.includes("text/html")) {
         return { type: "response", response: page };
@@ -54,9 +59,18 @@ async function processResponsePage(page, route, normalizedPublicPath, isHead) {
     const isHtml = /^<html[\s>]/i.test(text);
     const output =
         isHtml && route.assets && typeof route.assets === "object" ? injectAssets(text, route.assets, normalizedPublicPath) : text;
-    const response = isHead
-        ? new Response(null, { status: page.status, headers: page.headers })
-        : new Response(isHtml ? `<!doctype html>\n${output}` : output, { status: page.status, headers: page.headers });
+
+    // The body was rewritten, so the page's content-length is stale. Headers
+    // lookups are case-insensitive, so page headers naturally win here.
+    const headers = new Headers(page.headers);
+    headers.delete(HTTP_HEADER_CONTENT_LENGTH);
+    const security = withSecurityHeaders({}, securityHeaders ?? undefined);
+    for (const [name, value] of Object.entries(security)) {
+        if (!headers.has(name)) headers.set(name, value);
+    }
+
+    const body = isHead ? null : isHtml ? `<!doctype html>\n${output}` : output;
+    const response = new Response(body, { status: page.status, headers });
     return { type: "response", response };
 }
 

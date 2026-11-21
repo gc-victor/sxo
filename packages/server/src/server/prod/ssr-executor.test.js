@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { HTTP_HEADER_CACHE_CONTROL, HTTP_HEADER_CONTENT_TYPE, MIME_TYPE_HTML_UTF8 } from "../shared/http-constants.js";
+import {
+    HTTP_HEADER_CACHE_CONTROL,
+    HTTP_HEADER_CONTENT_LENGTH,
+    HTTP_HEADER_CONTENT_TYPE,
+    MIME_TYPE_HTML_UTF8,
+} from "../shared/http-constants.js";
 import { executeSSR, handleSSRError } from "./ssr-executor.js";
 
 describe("ssr-executor", () => {
@@ -233,6 +238,41 @@ describe("ssr-executor", () => {
 
             assert.equal(result.response.status, 200);
             assert.equal(body, "");
+        });
+
+        it("drops stale content-length when rewriting HTML Response body", async () => {
+            const html = "<html><head></head><body>Hello</body></html>";
+            const pageFn = async () =>
+                new Response(html, {
+                    headers: {
+                        [HTTP_HEADER_CONTENT_TYPE]: "text/html",
+                        [HTTP_HEADER_CONTENT_LENGTH]: String(html.length),
+                    },
+                });
+            const { route, modules } = createFixtures("page.jsx", pageFn);
+
+            const result = await executeSSR(route, {}, modules, PUBLIC_PATH, false);
+            const response = result.response;
+            const body = await response.text();
+
+            assert.equal(body, `<!doctype html>\n${html}`);
+            assert.equal(response.headers.get(HTTP_HEADER_CONTENT_LENGTH), null);
+        });
+
+        it("applies configured security headers to HEAD HTML Response pages", async () => {
+            const pageFn = async () =>
+                new Response("<html></html>", {
+                    headers: { [HTTP_HEADER_CONTENT_TYPE]: "text/html", [HTTP_HEADER_CONTENT_LENGTH]: "13" },
+                });
+            const { route, modules } = createFixtures("page.jsx", pageFn);
+
+            const result = await executeSSR(route, {}, modules, PUBLIC_PATH, true, { "X-Custom": "Value" });
+            const response = result.response;
+
+            assert.equal(await response.text(), "");
+            assert.equal(response.headers.get("X-Custom"), "Value");
+            assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+            assert.equal(response.headers.get(HTTP_HEADER_CONTENT_LENGTH), null);
         });
 
         it("coerces non-string render output to string", async () => {

@@ -230,6 +230,58 @@ describe("Security Headers", () => {
         });
     });
 
+    describe("Response Pages", () => {
+        it("should include security headers on HTML Response pages and drop stale content-length", async () => {
+            const html = "<html><head><title>Home</title></head><body><h1>Home</h1></body></html>";
+            const responseConfig = createMockConfig({
+                modules: {
+                    "src/pages/index.jsx": {
+                        default: async () =>
+                            new Response(html, {
+                                headers: {
+                                    "Content-Type": "text/html; charset=utf-8",
+                                    "Content-Length": String(html.length),
+                                },
+                            }),
+                    },
+                },
+            });
+
+            const handler = createProdHandler(responseConfig);
+            const response = await getResponse(handler, createRequest("/"));
+            const body = await response.text();
+
+            assert.equal(response.status, 200);
+            assertSecurityHeaders(response, "Response page");
+            assert.equal(response.headers.get("Content-Length"), null, "Stale content-length must be dropped");
+            assert.ok(body.includes("<h1>Home</h1>"), "Full body must be served");
+        });
+
+        it("should apply configured security headers to Response pages while page headers win", async () => {
+            const responseConfig = createMockConfig({
+                securityHeaders: { "X-Custom-Header": "custom-value", "X-Frame-Options": "SAMEORIGIN" },
+                modules: {
+                    "src/pages/index.jsx": {
+                        default: async () =>
+                            new Response("<html><body>Home</body></html>", {
+                                headers: {
+                                    "Content-Type": "text/html; charset=utf-8",
+                                    "X-Frame-Options": "ALLOW",
+                                },
+                            }),
+                    },
+                },
+            });
+
+            const handler = createProdHandler(responseConfig);
+            const response = await getResponse(handler, createRequest("/"));
+
+            assert.equal(response.headers.get("X-Custom-Header"), "custom-value", "Configured header should be present");
+            assert.equal(response.headers.get("X-Frame-Options"), "ALLOW", "Page header should win over configured header");
+            assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff", "Default header should remain");
+        });
+    });
+
     describe("Security Headers with Existing Cache-Control", () => {
         // Data-driven tests for Cache-Control preservation
         for (const { status, path, cacheControl, setupFn, context } of [
