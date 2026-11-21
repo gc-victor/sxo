@@ -3,6 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Context } from "@/index";
 import { createContext } from "@/index";
 
+const DupContext = createContext("dup-context");
+
+class DupProviderComponent extends TestReactiveComponent {
+    constructor() {
+        super();
+        this.testSetState("dup-context", "light");
+        this.testExposeContext(DupContext);
+    }
+
+    updateDup(value: string) {
+        this.testSetState("dup-context", value);
+    }
+}
+customElements.define("test-dup-provider", DupProviderComponent);
+
 const TestContext = createContext("test-context");
 const AltContext = createContext("alt-context");
 const TestNestedContext = createContext("nested-context");
@@ -626,6 +641,36 @@ describe("ReactiveComponent Context API", () => {
             expect(deepConsumer.nestedValue).toBe("nested-updated");
 
             rootCleanup();
+        });
+    });
+
+    describe("Duplicate Context Consumption", () => {
+        it("should release the stale provider subscription when the same context is consumed twice", () => {
+            class DupConsumerComponent extends TestReactiveComponent {
+                consumeAgain() {
+                    this.testConsumeContext(DupContext);
+                }
+            }
+            customElements.define("test-dup-consumer", DupConsumerComponent);
+
+            const { component: provider, cleanup } = createComponent<DupProviderComponent>(
+                "test-dup-provider",
+                {},
+                "<test-dup-consumer></test-dup-consumer>",
+            );
+            const consumer = provider.querySelector("test-dup-consumer") as DupConsumerComponent;
+            consumer.consumeAgain();
+
+            const removeSpy = vi.spyOn(provider, "removeEventListener");
+
+            consumer.consumeAgain();
+            expect(removeSpy).toHaveBeenCalledWith(DupContext.eventName, expect.any(Function));
+
+            provider.updateDup("dark");
+            expect(consumer.testGetState("dup-context")).toBe("dark");
+
+            removeSpy.mockRestore();
+            cleanup();
         });
     });
 });

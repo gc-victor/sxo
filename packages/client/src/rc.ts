@@ -202,13 +202,14 @@ export class ReactiveComponent extends HTMLElement {
      * class ThemeProvider extends ReactiveComponent {
      *     constructor() {
      *         super();
-     *         this.exposeContext(theme);
-     *         this.exposeContext(colors);
+     *         // State must exist before exposing the context
+     *         this.setState('theme', 'light');
+     *         this.setState('colors', { primary: '#3498db', secondary: '#2ecc71' });
      *     }
      *     connectedCallback() {
      *         super.connectedCallback();
-     *         this.setState('theme', 'light');
-     *         this.setState('colors', { primary: '#3498db', secondary: '#2ecc71' });
+     *         this.exposeContext(theme);
+     *         this.exposeContext(colors);
      *     }
      *
      *     toggleTheme() {
@@ -271,8 +272,8 @@ export class ReactiveComponent extends HTMLElement {
      *
      * // Consume context in child component
      * class ThemedButton extends ReactiveComponent {
-     *     constructor() {
-     *         super;
+     *     connectedCallback() {
+     *         super.connectedCallback();
      *         // Now this.theme will automatically update when parent changes
      *         this.consumeContext(themeContext);
      *     }
@@ -304,7 +305,8 @@ export class ReactiveComponent extends HTMLElement {
             /* v8 ignore stop */
         });
 
-        // Store cleanup function
+        // Release any previous subscription so re-consuming a context never leaves a stale listener.
+        this.contextSubscriptions.get(key)?.();
         this.contextSubscriptions.set(key, cleanup);
     }
 
