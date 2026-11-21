@@ -94,8 +94,8 @@ export function createComponent<T extends ReactiveComponent>(
     // Get the component instance and ensure it's properly initialized
     const component = el as T;
 
-    // Give it a chance to initialize if not already done
-    if (typeof component.connectedCallback === "function") {
+    // appendChild already runs connectedCallback for upgraded elements
+    if (typeof component.connectedCallback === "function" && !el.isConnected) {
         component.connectedCallback();
     }
 
