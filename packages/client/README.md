@@ -39,7 +39,7 @@ define("rc-counter", ({ $state, $on }) => {
 - **`ReactiveComponent`** — base class for class-based authoring.
 - **`createContext(stateKey)`** — share state between components via `exposeContext`/`consumeContext`.
 
-Template attributes: `$state="key"` binds text content, `$on<event>="handler"` binds events, `$bind-<type>="key"` binds properties (`value`, `text`, `html`, `checked`, `class`, `style`, …), `$ref="name"` captures element references.
+Template attributes: `$state="key"` binds text content, `$on<event>="handler"` binds events, `$bind-<type>="key"` binds properties (`value`, `text`, `html`, `checked`, `class`, `style`, …), `$ref="name"` captures element references. `$bind-style="key"` assigns the state string to the element's inline `style.cssText` and clears it for `null`/`undefined`.
 
 ## Documentation
 

@@ -768,7 +768,9 @@ The definition callback receives a context object:
 | `$compute`| Derive state from other keys: `$compute("double", ["count"], (count) => count * 2)` |
 | `$effect` | Run a callback after state changes; returns a cleanup function |
 
-The definition may return lifecycle methods (`connected`, `disconnected`, `adopted`, `attributeChanged`). Pass `{ observedAttributes: ["mode"] }` as a third argument to `define()` so attributeChanged fires for changes to those attributes.
+`$bind-style="key"` assigns the state string to the element's inline style (`style.cssText`) and clears it when the value is `null` or `undefined`.
+
+The definition may return lifecycle methods (`connected`, `disconnected`, `adopted`, `attributeChanged`). Pass `{ observedAttributes: ["mode"] }` as a third argument to `define()` so `attributeChanged` fires for changes to those attributes.
 
 ### `ReactiveComponent` and `createContext`
 

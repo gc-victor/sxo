@@ -860,6 +860,10 @@ export class ReactiveComponent extends HTMLElement {
             // Common use cases: accessibility attributes, data attributes, conditional attributes
             // Demo used: $bind-attr="attrs"
             [BINDING_TYPE_ATTR]: () => this.updateAttributeBinding(element, value),
+            // STYLE BINDING: Sets el.style.cssText from the state string; null/undefined clears it
+            [BINDING_TYPE_STYLE]: () => {
+                element.style.cssText = value === null || value === undefined ? "" : formattedValue;
+            },
         };
 
         // CUSTOM BINDING HANDLERS: Allows extending with custom binding types
