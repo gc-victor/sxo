@@ -2,6 +2,18 @@ import fs from "node:fs";
 import * as nodeModule from "node:module";
 import { pathToFileURL } from "node:url";
 
+async function unwrapConfigExport(mod) {
+    const isEsmNamespace = mod !== null && typeof mod === "object" && Object.prototype.toString.call(mod) === "[object Module]";
+    let config = isEsmNamespace && "default" in mod ? mod.default : (mod?.default ?? mod);
+    if (typeof config === "function") {
+        config = await config();
+    }
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+        throw new Error("Config export must be an object or a function returning an object");
+    }
+    return config;
+}
+
 async function parseConfigFile(configPath, extension, content) {
     switch (extension) {
         case ".json":
@@ -9,12 +21,12 @@ async function parseConfigFile(configPath, extension, content) {
         case ".mjs":
         case ".js": {
             const loadedModule = await import(pathToFileURL(configPath).href);
-            return loadedModule.default;
+            return unwrapConfigExport(loadedModule);
         }
         case ".cjs": {
             const require = nodeModule.createRequire(import.meta.url);
             const loadedConfig = require(configPath);
-            return loadedConfig.default || loadedConfig;
+            return unwrapConfigExport(loadedConfig);
         }
         default:
             return undefined;
