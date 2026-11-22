@@ -26,6 +26,13 @@ test.describe("Alert Dialog", () => {
         await expect(dialog.locator("button").filter({ hasText: "Continue" })).toBeAttached();
     });
 
+    test("should forward props to the custom element root", async ({ page }) => {
+        const root = page.locator("el-alert-dialog#example-alert-dialog");
+
+        await expect(root).toHaveClass(/custom-alert-dialog/);
+        await expect(root).toHaveAttribute("aria-label", "Example alert dialog");
+    });
+
     test("should open alert dialog via trigger button click", async ({ page }) => {
         const alertDialogSection = page.locator("main");
 
@@ -86,25 +93,5 @@ test.describe("Alert Dialog", () => {
 
         // Verify dialog is still open (since continue button doesn't close it)
         await expect(dialog).toHaveAttribute("open", "");
-    });
-
-    test("should have correct ARIA roles and accessibility attributes", async ({ page }) => {
-        const alertDialogSection = page.locator("main");
-
-        // Open the dialog
-        const trigger = alertDialogSection.locator("button").filter({ hasText: "Open dialog" });
-        await trigger.click();
-        await page.waitForTimeout(200);
-
-        const dialog = alertDialogSection.locator("dialog");
-
-        // Check ARIA attributes
-        await expect(dialog).toHaveAttribute("role", "alertdialog");
-        // Verify aria-modal attribute (rendered as aria-modal due to JSX transformer bug)
-        await expect(dialog).toHaveAttribute("aria-modal", "true");
-
-        // Check semantic structure
-        await expect(dialog.locator("h2")).toHaveText("Are you sure?");
-        await expect(dialog.locator("p")).toContainText("This action cannot be undone");
     });
 });

@@ -33,11 +33,11 @@ import Button from "./button";
 /**
  * Root alert dialog wrapper (presentational container).
  *
- * @typedef {HTMLDivAttributes & ComponentProps} AlertDialogProps
+ * @typedef {HTMLElementAttributes & ComponentProps} AlertDialogProps
  * @param {AlertDialogProps} props
  */
-export function AlertDialog({ children }) {
-    return <el-alert-dialog>{children}</el-alert-dialog>;
+export function AlertDialog({ children, ...rest }) {
+    return <el-alert-dialog {...rest}>{children}</el-alert-dialog>;
 }
 
 /**

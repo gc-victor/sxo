@@ -27,7 +27,7 @@ export function SectionAlertDialog() {
                 </TabsList>
 
                 <TabsContent name="preview" class="pt-4" active>
-                    <AlertDialog>
+                    <AlertDialog id="example-alert-dialog" class="custom-alert-dialog" aria-label="Example alert dialog">
                         <AlertDialogTrigger>Open dialog</AlertDialogTrigger>
                         <AlertDialogWindow>
                             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
