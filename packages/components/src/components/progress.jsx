@@ -44,7 +44,8 @@ import { cn } from "@utils/cn.js";
 export default function Progress({ class: klass, className, value, max = "100", indeterminate, ...rest }) {
     const progressProps = {
         class: cn("progress", klass, className),
-        ...(indeterminate ? {} : { value: String(value), max: String(max) }),
+        ...(indeterminate || value === undefined ? {} : { value: String(value) }),
+        ...(indeterminate ? {} : { max: String(max) }),
         ...rest,
     };
 

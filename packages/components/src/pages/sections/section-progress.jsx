@@ -56,6 +56,14 @@ export function SectionProgress({ class: klass, className, ...rest }) {
                         <p class="text-sm font-medium mb-2">Custom Max</p>
                         <Progress value={5} max={10} />
                     </div>
+                    <div data-testid="progress-without-value">
+                        <p class="text-sm font-medium mb-2">No Value</p>
+                        <Progress />
+                    </div>
+                    <div data-testid="progress-with-zero-value">
+                        <p class="text-sm font-medium mb-2">Zero</p>
+                        <Progress value={0} />
+                    </div>
                 </TabsContent>
 
                 <TabsContent name="code" class="mt-4 relative">
