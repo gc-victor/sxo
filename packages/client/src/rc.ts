@@ -205,9 +205,6 @@ export class ReactiveComponent extends HTMLElement {
      *         // State must exist before exposing the context
      *         this.setState('theme', 'light');
      *         this.setState('colors', { primary: '#3498db', secondary: '#2ecc71' });
-     *     }
-     *     connectedCallback() {
-     *         super.connectedCallback();
      *         this.exposeContext(theme);
      *         this.exposeContext(colors);
      *     }
