@@ -43,8 +43,13 @@ export function SectionCombobox({ class: klass, className, ...rest }) {
                     <TabsTrigger name="code">Code</TabsTrigger>
                 </TabsList>
 
-                <TabsContent name="preview" class="pt-4" active>
-                    <Combobox />
+                <TabsContent name="preview" class="pt-4 space-y-4" active>
+                    <div data-testid="primary-combobox">
+                        <Combobox />
+                    </div>
+                    <div data-testid="secondary-combobox">
+                        <Combobox />
+                    </div>
                 </TabsContent>
 
                 <TabsContent name="code" class="mt-4 relative">

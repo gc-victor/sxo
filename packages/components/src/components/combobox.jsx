@@ -36,6 +36,8 @@ const DEFAULT_OPTIONS = [
     { value: "Watermelon", label: "Watermelon" },
 ];
 
+let comboboxInstances = 0;
+
 /**
  * Props accepted by `<Combobox />`.
  *
@@ -51,7 +53,7 @@ const DEFAULT_OPTIONS = [
  * @public
  */
 export default function Combobox({ class: klass, className, options = DEFAULT_OPTIONS, placeholder = "Search fruits...", ...rest }) {
-    const listboxId = "combobox-listbox";
+    const listboxId = `combobox-listbox-${++comboboxInstances}`;
 
     return (
         <el-combobox>

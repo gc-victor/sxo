@@ -235,16 +235,16 @@ define("el-combobox", function Combobox({ $element, $on, $state }) {
         selectValue(target);
     }
 
-    // Attach listeners
-    input?.addEventListener("focus", onFocus);
-    input?.addEventListener("click", onClick);
-    options.forEach((opt) => {
-        opt.addEventListener("click", onOptionClick);
-    });
-    document.addEventListener("keydown", onGlobalKeydown);
-    document.addEventListener("click", onClickOutside);
-
     return {
+        connected: () => {
+            input?.addEventListener("focus", onFocus);
+            input?.addEventListener("click", onClick);
+            options.forEach((opt) => {
+                opt.addEventListener("click", onOptionClick);
+            });
+            document.addEventListener("keydown", onGlobalKeydown);
+            document.addEventListener("click", onClickOutside);
+        },
         disconnected: () => {
             input?.removeEventListener("focus", onFocus);
             input?.removeEventListener("click", onClick);

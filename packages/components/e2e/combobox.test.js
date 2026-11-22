@@ -1,84 +1,41 @@
 import { expect, test } from "@playwright/test";
 
+const primaryCombobox = (page) => page.getByTestId("primary-combobox");
+
 test.describe("Combobox", () => {
     test.beforeEach(async ({ page }) => {
         await page.goto("/components/combobox");
         await page.waitForSelector("main", { state: "visible" });
     });
 
-    test("should open dropdown on focus", async ({ page }) => {
-        const section = page.locator("main");
-        const preview = section.locator('[data-name="preview"]');
-
-        // Click the input to trigger lazy load + open
+    test("should open on focus and filter options as user types", async ({ page }) => {
+        const preview = primaryCombobox(page);
         const input = preview.locator('[role="combobox"]');
-        await input.click();
-        await page.waitForTimeout(800);
-
-        // Dropdown should be visible
         const listbox = preview.locator('[role="listbox"]');
-        await expect(listbox).toBeVisible();
-    });
 
-    test("should filter options as user types", async ({ page }) => {
-        const section = page.locator("main");
-        const preview = section.locator('[data-name="preview"]');
-
-        // Click to open
-        const input = preview.locator('[role="combobox"]');
-        await input.click();
-        await page.waitForTimeout(800);
-
-        // Type to filter
+        await input.focus();
+        await expect(listbox).toHaveClass(/open/);
         await input.fill("Banana");
-        await page.waitForTimeout(200);
 
-        // Only matching option should be visible
         await expect(preview.locator('[role="option"]').filter({ hasText: "Banana" })).toBeVisible();
+        await expect(preview.locator('[role="option"]').filter({ hasText: "Apple" })).toBeHidden();
     });
 
-    test("should select option on click", async ({ page }) => {
-        const section = page.locator("main");
-        const preview = section.locator('[data-name="preview"]');
-
-        // Click input to open
+    test("should select an option on click and close the dropdown", async ({ page }) => {
+        const preview = primaryCombobox(page);
         const input = preview.locator('[role="combobox"]');
-        await input.click();
-        await page.waitForTimeout(800);
-
-        // Click an option
-        const option = preview.locator('[role="option"]').filter({ hasText: "Apple" });
-        await option.click();
-        await page.waitForTimeout(200);
-
-        // Input should show selected value
-        await expect(input).toHaveValue("Apple");
-    });
-
-    test("should close dropdown when selecting an option", async ({ page }) => {
-        const section = page.locator("main");
-        const preview = section.locator('[data-name="preview"]');
-
-        // Click to open
-        const input = preview.locator('[role="combobox"]');
-        await input.click();
-        await page.waitForTimeout(800);
-
-        // Verify dropdown is open
         const listbox = preview.locator('[role="listbox"]');
-        await expect(listbox).toBeVisible();
 
-        // Select an option to close
-        const option = preview.locator('[role="option"]').filter({ hasText: "Apple" });
-        await option.click();
-        await page.waitForTimeout(200);
+        await input.click();
+        await expect(listbox).toHaveClass(/open/);
+        await preview.locator('[role="option"]').filter({ hasText: "Apple" }).click();
 
-        // Dropdown should close
+        await expect(input).toHaveValue("Apple");
         await expect(listbox).not.toHaveClass(/open/);
     });
 
     test("should navigate options and select with the keyboard", async ({ page }) => {
-        const preview = page.locator("main [data-name='preview']");
+        const preview = primaryCombobox(page);
         const input = preview.locator('[role="combobox"]');
         const listbox = preview.locator('[role="listbox"]');
 
@@ -94,7 +51,7 @@ test.describe("Combobox", () => {
     });
 
     test("should close and blur the input on Escape", async ({ page }) => {
-        const preview = page.locator("main [data-name='preview']");
+        const preview = primaryCombobox(page);
         const input = preview.locator('[role="combobox"]');
         const listbox = preview.locator('[role="listbox"]');
 
@@ -105,21 +62,64 @@ test.describe("Combobox", () => {
         await expect(input).not.toBeFocused();
     });
 
-    test("should show no-results when nothing matches", async ({ page }) => {
-        const section = page.locator("main");
-        const preview = section.locator('[data-name="preview"]');
+    test("should give each combobox a unique listbox id", async ({ page }) => {
+        const preview = page.locator("main [data-name='preview']");
+        const roots = preview.locator("el-combobox");
+        const listboxes = roots.locator('[role="listbox"]');
+        const firstId = await listboxes.nth(0).getAttribute("id");
+        const secondId = await listboxes.nth(1).getAttribute("id");
 
-        // Click to open
+        expect(firstId).toBeTruthy();
+        expect(secondId).toBeTruthy();
+        expect(firstId).not.toBe(secondId);
+        await expect(roots.nth(0).locator('[role="combobox"]')).toHaveAttribute("aria-controls", firstId);
+        await expect(roots.nth(1).locator('[role="combobox"]')).toHaveAttribute("aria-controls", secondId);
+
+        const controlsOwnListbox = await roots.evaluateAll((elements) =>
+            elements.map((element) => {
+                const input = element.querySelector('[role="combobox"]');
+                const listbox = element.querySelector('[role="listbox"]');
+                return document.getElementById(input?.getAttribute("aria-controls") || "") === listbox;
+            }),
+        );
+        expect(controlsOwnListbox).toEqual([true, true]);
+    });
+
+    test("should navigate and select after reinsertion", async ({ page }) => {
+        const preview = primaryCombobox(page);
+        const root = preview.locator("el-combobox");
         const input = preview.locator('[role="combobox"]');
-        await input.click();
-        await page.waitForTimeout(800);
+        const listbox = preview.locator('[role="listbox"]');
 
-        // Type unmatched text
-        await input.fill("zzzzz");
-        await page.waitForTimeout(200);
+        await input.focus();
+        await expect(listbox).toHaveClass(/open/);
+        await page.keyboard.press("Escape");
+        await expect(listbox).not.toHaveClass(/open/);
 
-        // Should show no results message
+        await root.evaluate((element) => {
+            const parent = element.parentElement;
+            element.remove();
+            parent?.append(element);
+        });
+
+        await input.focus();
+        await expect(listbox).toHaveClass(/open/);
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        await expect(input).toHaveValue("Apple");
+        await expect(listbox).not.toHaveClass(/open/);
+    });
+
+    test("should show no-results when nothing matches", async ({ page }) => {
+        const preview = primaryCombobox(page);
+        const input = preview.locator('[role="combobox"]');
+        const listbox = preview.locator('[role="listbox"]');
         const emptyMsg = preview.locator(".combobox-empty");
+
+        await input.click();
+        await expect(listbox).toHaveClass(/open/);
+        await input.fill("zzzzz");
+
         await expect(emptyMsg).toBeVisible();
         await expect(emptyMsg).toHaveText("No results found.");
     });
